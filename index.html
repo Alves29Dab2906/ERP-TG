@@ -59,8 +59,8 @@
                         <span class="text-[10px] font-bold uppercase tracking-wider bg-caramelo-500/20 text-caramelo-500 border border-caramelo-500/40 px-2 py-0.5 rounded-full">ERP de Confeitaria</span>
                     </div>
                     <p class="text-xs text-creme-300 mt-1 flex items-center gap-1.5">
-                        <span class="w-2 h-2 rounded-full bg-emerald-400 inline-block"></span>
-                        Menu Iniciar • Fluxo em 8 Etapas • Reposição & CRM
+                        <span id="status-firebase-dot" class="w-2 h-2 rounded-full bg-amber-400 inline-block"></span>
+                        <span id="status-firebase-texto">Conectando ao Firebase...</span>
                     </p>
                 </div>
             </div>
@@ -1196,11 +1196,12 @@
     </div>
 
     <!-- ===================================================================== -->
-    <!-- SCRIPT PRINCIPAL (LÓGICA ERP OFFLINE — 8 ETAPAS + REPOSIÇÃO)          -->
+    <!-- SCRIPT PRINCIPAL (LÓGICA ERP + INTEGRAÇÃO NUVEM FIREBASE)             -->
     <!-- ===================================================================== -->
     <script>
         const STORAGE_KEY = 'doce_gestao_erp_producao_limpo_v2';
 
+        let abaAtual = 'inicio';
         let carrinhoVendaAtual = [];
         let segmentoClienteAtual = 'todos';
 
@@ -1227,31 +1228,79 @@
 
         let appState = carregarEstado();
 
+        function normalizarEstado(dados) {
+            const base = JSON.parse(JSON.stringify(DADOS_VAZIOS));
+            if (!dados || typeof dados !== 'object') return base;
+            return {
+                clientes: Array.isArray(dados.clientes) ? dados.clientes : [],
+                produtos: Array.isArray(dados.produtos) ? dados.produtos : [],
+                basesIntermediarias: Array.isArray(dados.basesIntermediarias) ? dados.basesIntermediarias : [],
+                insumos: Array.isArray(dados.insumos) ? dados.insumos : [],
+                compras: Array.isArray(dados.compras) ? dados.compras : [],
+                fichasTecnicas: Array.isArray(dados.fichasTecnicas) ? dados.fichasTecnicas : [],
+                producoes: Array.isArray(dados.producoes) ? dados.producoes : [],
+                vendas: Array.isArray(dados.vendas) ? dados.vendas : [],
+                fluxoCaixa: Array.isArray(dados.fluxoCaixa) ? dados.fluxoCaixa : []
+            };
+        }
+
         function carregarEstado() {
             try {
                 const salvo = localStorage.getItem(STORAGE_KEY);
                 if (salvo) {
-                    const parsed = JSON.parse(salvo);
-                    if (parsed && Array.isArray(parsed.clientes) && Array.isArray(parsed.produtos)) {
-                        if (!Array.isArray(parsed.basesIntermediarias)) parsed.basesIntermediarias = [];
-                        if (!Array.isArray(parsed.insumos)) parsed.insumos = [];
-                        if (!Array.isArray(parsed.compras)) parsed.compras = [];
-                        if (!Array.isArray(parsed.fichasTecnicas)) parsed.fichasTecnicas = [];
-                        if (!Array.isArray(parsed.producoes)) parsed.producoes = [];
-                        if (!Array.isArray(parsed.vendas)) parsed.vendas = [];
-                        if (!Array.isArray(parsed.fluxoCaixa)) parsed.fluxoCaixa = [];
-                        return parsed;
-                    }
+                    return normalizarEstado(JSON.parse(salvo));
                 }
             } catch (e) {
-                console.error('Erro ao carregar localStorage:', e);
+                console.error('Erro ao carregar cache local:', e);
             }
-            const copia = JSON.parse(JSON.stringify(DADOS_VAZIOS));
-            salvarEstado(copia);
-            return copia;
+            return JSON.parse(JSON.stringify(DADOS_VAZIOS));
         }
 
-        function salvarEstado(estado = appState) {
+        function atualizarStatusNuvem(status, texto) {
+            const dot = document.getElementById('status-firebase-dot');
+            const lbl = document.getElementById('status-firebase-texto');
+            if (!dot || !lbl) return;
+            dot.classList.remove('bg-emerald-400', 'bg-amber-400', 'bg-red-400');
+            if (status === 'ok') dot.classList.add('bg-emerald-400');
+            else if (status === 'sync') dot.classList.add('bg-amber-400');
+            else dot.classList.add('bg-red-400');
+            lbl.textContent = texto;
+        }
+
+        function atualizarInterfaceCompleta() {
+            atualizarDatalistInsumos();
+            atualizarDatalistBases();
+            atualizarDatalistSabores();
+            sincronizarSelectsInsumosFicha();
+            atualizarBadgeReposicaoTab();
+
+            if (abaAtual === 'inicio') renderizarMenuIniciar();
+            if (abaAtual === 'fluxo') renderizarFluxoOperacional();
+            if (abaAtual === 'venda') {
+                atualizarSelectsVenda();
+                atualizarBadgeVendasHoje();
+                renderizarCarrinhoVenda();
+                renderizarVendasRecentes();
+                recalcularTotaisVenda();
+            }
+            if (abaAtual === 'producao') prepararAbaProducao();
+            if (abaAtual === 'compras') {
+                atualizarTotaisCompra();
+                renderizarCompras();
+            }
+            if (abaAtual === 'reposicao') renderizarReposicaoInteligente();
+            if (abaAtual === 'estoque') renderizarEstoques();
+            if (abaAtual === 'fichatecnica') prepararAbaFichaTecnica();
+            if (abaAtual === 'rentabilidade') prepararERenderizarRentabilidade();
+            if (abaAtual === 'clientes') {
+                renderizarIndicadoresClientes();
+                renderizarClientes();
+            }
+            if (abaAtual === 'catalogo') renderizarCatalogo();
+            if (abaAtual === 'historico') renderizarHistorico();
+        }
+
+        function salvarEstado(estado = appState, sincronizarNuvem = true) {
             try {
                 localStorage.setItem(STORAGE_KEY, JSON.stringify(estado));
                 atualizarDatalistInsumos();
@@ -1259,20 +1308,34 @@
                 atualizarDatalistSabores();
                 sincronizarSelectsInsumosFicha();
                 atualizarBadgeReposicaoTab();
+
+                if (sincronizarNuvem && typeof window.salvarDadosNoFirebase === 'function') {
+                    window.salvarDadosNoFirebase(estado);
+                }
             } catch (e) {
-                mostrarToast('Erro ao salvar dados no navegador.');
+                mostrarToast('Erro ao salvar dados.');
             }
         }
 
+        window.aplicarEstadoRemotoFirebase = function(dadosRemotos) {
+            appState = normalizarEstado(dadosRemotos);
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+            atualizarInterfaceCompleta();
+        };
+
+        window.obterEstadoAtualERP = function() {
+            return appState;
+        };
+
         function limparTodosOsDados() {
-            confirmarAcao('Limpar Todos os Dados', 'Isso apagará permanentemente todos os cadastros, compras, produções e vendas salvos no navegador, deixando o sistema zerado. Deseja continuar?', () => {
+            confirmarAcao('Limpar Todos os Dados', 'Isso apagará permanentemente todos os cadastros, compras, produções e vendas salvos no Firebase e no navegador, deixando o sistema zerado. Deseja continuar?', () => {
                 appState = JSON.parse(JSON.stringify(DADOS_VAZIOS));
                 carrinhoVendaAtual = [];
                 salvarEstado();
                 renderizarCarrinhoVenda();
                 recalcularTotaisVenda();
                 mudarAba('inicio');
-                mostrarToast('Sistema zerado e pronto para uso!');
+                mostrarToast('Sistema zerado na nuvem e pronto para uso!');
             });
         }
 
@@ -1349,6 +1412,7 @@
         }
 
         function mudarAba(aba) {
+            abaAtual = aba;
             document.querySelectorAll('.aba-conteudo').forEach(sec => {
                 sec.classList.add('hidden');
             });
@@ -3584,7 +3648,6 @@
                 const favs = Object.entries(c.produtosFavoritos).sort((a, b) => b[1] - a[1]);
                 c.produtoPreferido = favs.length > 0 ? `${favs[0][0]} (${favs[0][1]}x)` : 'Ainda sem histórico';
 
-                // Classificação RFM & Quebra de Ritmo
                 const atrasadoNoCiclo = c.frequenciaMediaDias !== null && c.diasSemComprar !== null && c.diasSemComprar > Math.round(c.frequenciaMediaDias * 1.4);
                 const inativoPorLimite = c.diasSemComprar !== null && c.diasSemComprar >= diasLimiteInativo;
 
@@ -4099,20 +4162,10 @@
                 try {
                     const dados = JSON.parse(e.target.result);
                     if (dados && Array.isArray(dados.clientes) && Array.isArray(dados.produtos) && Array.isArray(dados.vendas)) {
-                        appState = {
-                            clientes: dados.clientes || [],
-                            produtos: dados.produtos || [],
-                            basesIntermediarias: dados.basesIntermediarias || [],
-                            insumos: dados.insumos || [],
-                            compras: dados.compras || [],
-                            fichasTecnicas: dados.fichasTecnicas || [],
-                            producoes: dados.producoes || [],
-                            vendas: dados.vendas || [],
-                            fluxoCaixa: dados.fluxoCaixa || []
-                        };
+                        appState = normalizarEstado(dados);
                         salvarEstado();
                         mudarAba('inicio');
-                        mostrarToast('Backup restaurado com sucesso!');
+                        mostrarToast('Backup restaurado e sincronizado na nuvem!');
                     } else {
                         mostrarToast('Arquivo de backup inválido.');
                     }
@@ -4157,54 +4210,77 @@
             document.getElementById('venda-data').value = hoje;
             document.getElementById('prod-reg-data').value = hoje;
             document.getElementById('compra-data').value = hoje;
-            atualizarDatalistInsumos();
-            atualizarDatalistBases();
-            atualizarDatalistSabores();
-            atualizarBadgeReposicaoTab();
-            renderizarMenuIniciar();
-            renderizarFluxoOperacional();
-            atualizarSelectsVenda();
-            atualizarBadgeVendasHoje();
-            renderizarCarrinhoVenda();
-            renderizarVendasRecentes();
-            recalcularTotaisVenda();
-            atualizarTotaisCompra();
+            atualizarInterfaceCompleta();
         });
     </script>
+
+    <!-- ===================================================================== -->
+    <!-- CONEXÃO OFICIAL COM CLOUD FIRESTORE (PROJETO ERP TERRINHA GOURMET)    -->
+    <!-- ===================================================================== -->
     <script type="module">
-  // 1. Importa o Firebase e o Firestore direto da nuvem
-  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-  import { getFirestore, collection, addDoc, getDocs } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
+        import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
-  // 2. Suas configurações do projeto ERP Terrinha Gourmet
-  const firebaseConfig = {
-    apiKey: "AIzaSyA0thRU3eKiX6Hgdw-nWc15m7avCPz9atA",
-    authDomain: "erp-terrinha-gourmet.firebaseapp.com",
-    projectId: "erp-terrinha-gourmet",
-    storageBucket: "erp-terrinha-gourmet.firebasestorage.app",
-    messagingSenderId: "653634990735",
-    appId: "1:653634990735:web:1d92d4cc695c7916a8b6fa",
-    measurementId: "G-TVWDW7H2QB"
-  };
+        const firebaseConfig = {
+            apiKey: "AIzaSyA0thRU3eKiX6Hgdw-nWc15m7avCPz9atA",
+            authDomain: "erp-terrinha-gourmet.firebaseapp.com",
+            projectId: "erp-terrinha-gourmet",
+            storageBucket: "erp-terrinha-gourmet.firebasestorage.app",
+            messagingSenderId: "653634990735",
+            appId: "1:653634990735:web:1d92d4cc695c7916a8b6fa",
+            measurementId: "G-TVWDW7H2QB"
+        };
 
-  // 3. Conecta ao banco de dados
-  const app = initializeApp(firebaseConfig);
-  const db = getFirestore(app);
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
 
-  // --- TESTE AUTOMÁTICO PARA VER SE FUNCIONOU ---
-  async function testarConexao() {
-    try {
-      const docRef = await addDoc(collection(db, "teste_conexao"), {
-        mensagem: "Site do GitHub conectado ao Firebase!",
-        data: new Date()
-      });
-      console.log("Sucesso! Registro criado com ID:", docRef.id);
-    } catch (erro) {
-      console.error("Erro ao conectar:", erro);
-    }
-  }
+        // Documento único central do ERP na nuvem (coleção: erp_dados | documento: principal)
+        const docRefPrincipal = doc(db, "erp_dados", "principal");
+        let ignorarProximoSnapshotLocal = false;
 
-  testarConexao();
-</script>
+        // Função chamada automaticamente toda vez que algo é salvo no ERP
+        window.salvarDadosNoFirebase = async function(estado) {
+            try {
+                atualizarStatusNuvem('sync', 'Salvando na nuvem...');
+                ignorarProximoSnapshotLocal = true;
+                await setDoc(docRefPrincipal, {
+                    ...estado,
+                    atualizadoEm: new Date().toISOString()
+                });
+                atualizarStatusNuvem('ok', 'Sincronizado com Firebase • Nuvem Ativa');
+            } catch (erro) {
+                ignorarProximoSnapshotLocal = false;
+                console.error("Erro ao salvar no Firebase:", erro);
+                atualizarStatusNuvem('erro', 'Erro ao sincronizar (salvo localmente)');
+                mostrarToast('Aviso: falha ao enviar para a nuvem.');
+            }
+        };
+
+        // Escuta em tempo real qualquer alteração no banco de dados (atualiza outros dispositivos na hora)
+        onSnapshot(docRefPrincipal, (snap) => {
+            if (ignorarProximoSnapshotLocal) {
+                ignorarProximoSnapshotLocal = false;
+                return;
+            }
+
+            if (snap.exists()) {
+                const dadosNuvem = snap.data();
+                window.aplicarEstadoRemotoFirebase(dadosNuvem);
+                atualizarStatusNuvem('ok', 'Sincronizado com Firebase • Nuvem Ativa');
+            } else {
+                // Primeira inicialização: se já houver dados locais no navegador, sobe para a nuvem
+                const estadoLocal = window.obterEstadoAtualERP();
+                const temDadosLocais = (estadoLocal.clientes.length + estadoLocal.produtos.length + estadoLocal.insumos.length + estadoLocal.vendas.length) > 0;
+                if (temDadosLocais) {
+                    window.salvarDadosNoFirebase(estadoLocal);
+                } else {
+                    atualizarStatusNuvem('ok', 'Conectado ao Firebase • Banco Pronto');
+                }
+            }
+        }, (erro) => {
+            console.error("Erro na conexão em tempo real com Firebase:", erro);
+            atualizarStatusNuvem('erro', 'Modo Offline (sem conexão com Firebase)');
+        });
+    </script>
 </body>
 </html>
