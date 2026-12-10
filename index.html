@@ -44,7 +44,35 @@
     </style>
 </head>
 <body class="bg-creme-50 text-chocolate-900 font-sans antialiased min-h-screen flex flex-col">
-
+<!-- TELA DE BLOQUEIO — LOGIN COM GOOGLE -->
+<div id="tela-bloqueio-login" class="fixed inset-0 z-[9999] bg-chocolate-900 flex items-center justify-center p-4">
+  <div class="bg-creme-50 rounded-3xl shadow-2xl max-w-md w-full p-8 text-center border border-creme-200 space-y-5">
+    <div class="w-16 h-16 bg-caramelo-500 text-white rounded-2xl flex items-center justify-center text-3xl mx-auto shadow-md">
+      🎂
+    </div>
+    <span class="inline-block text-[11px] font-bold tracking-wider uppercase bg-creme-200 text-chocolate-800 px-3 py-1 rounded-full">
+      Acesso Restrito • Equipe Autorizada
+    </span>
+    <div class="space-y-1.5">
+      <h1 class="text-2xl font-bold text-chocolate-900">Terrinha Gourmet</h1>
+      <p class="text-sm text-chocolate-700">Faça login com sua conta Google para acessar e sincronizar o ERP de Confeitaria.</p>
+    </div>
+    <button type="button" id="btn-login-tela-bloqueio" class="w-full py-3.5 px-5 bg-caramelo-500 hover:bg-caramelo-600 text-white font-bold rounded-xl shadow-md transition flex items-center justify-center gap-3 cursor-pointer">
+      <svg class="w-5 h-5 bg-white rounded-full p-0.5" viewBox="0 0 24 24">
+        <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"/>
+        <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"/>
+        <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"/>
+        <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"/>
+      </svg>
+      <span>Entrar com Google</span>
+    </button>
+    <p id="msg-erro-login" class="text-xs text-red-600 font-semibold hidden"></p>
+    <p class="text-[11px] text-chocolate-700 pt-2 border-t border-creme-200">
+      Sincronização em nuvem protegida pelo Firebase.
+    </p>
+  </div>
+</div>
+    
     <!-- ===================================================================== -->
     <!-- CABEÇALHO SUPERIOR & NAVEGAÇÃO PRINCIPAL (ERP COMPLETO)              -->
     <!-- ===================================================================== -->
@@ -8168,6 +8196,13 @@
     onAuthStateChanged,
     signOut
   } from "https://www.gstatic.com/firebasejs/11.0.0/firebase-auth.js";
+  import {
+    getFirestore,
+    doc,
+    getDoc,
+    setDoc,
+    onSnapshot
+  } from "https://www.gstatic.com/firebasejs/11.0.0/firebase-firestore.js";
 
   const firebaseConfig = {
     apiKey: "AIzaSyA0thRU3eKiX6Hgdw-nWc15m7avCPz9atA",
@@ -8177,34 +8212,144 @@
 
   const app = initializeApp(firebaseConfig);
   const auth = getAuth(app);
+  const db = getFirestore(app);
   const provider = new GoogleAuthProvider();
+  const docRef = doc(db, "erp_dados", "principal");
 
-  const botao = document.getElementById("btn-google");
+  const telaBloqueio = document.getElementById("tela-bloqueio-login");
+  const btnBloqueio = document.getElementById("btn-login-tela-bloqueio");
+  const msgErroLogin = document.getElementById("msg-erro-login");
+  const btnTopo = document.getElementById("btn-google");
+
+  let unsubscribeFirestore = null;
+  let ignorarProximoSnapshot = false;
+  const salvarEstadoOriginal = window.salvarEstado;
+
+  // Sobrescreve salvarEstado para gravar no localStorage E sincronizar no Firestore
+  window.salvarEstado = function () {
+    if (typeof salvarEstadoOriginal === "function") {
+      salvarEstadoOriginal();
+    }
+    if (!auth.currentUser || typeof appState === "undefined") return;
+
+    ignorarProximoSnapshot = true;
+    const payload = JSON.parse(JSON.stringify(appState));
+    payload.atualizadoEm = new Date().toISOString();
+    payload.atualizadoPor = auth.currentUser.email || "";
+
+    setDoc(docRef, payload).catch((err) => {
+      ignorarProximoSnapshot = false;
+      console.error("Erro ao salvar no Firestore:", err);
+      if (typeof mostrarToast === "function") {
+        mostrarToast("⚠️ Erro ao sincronizar com a nuvem.");
+      }
+    });
+  };
+
+  function aplicarDadosNuvemNaTela(dadosNuvem) {
+    if (!dadosNuvem || typeof appState === "undefined") return;
+
+    const { atualizadoEm, atualizadoPor, ...estadoLimpo } = dadosNuvem;
+    Object.assign(appState, {
+      clientes: [],
+      basesIntermediarias: [],
+      insumos: [],
+      compras: [],
+      produtos: [],
+      fichasTecnicas: [],
+      producoes: [],
+      vendas: [],
+      encomendas: [],
+      fluxoCaixa: [],
+      despesas: [],
+      perdas: [],
+      ...estadoLimpo
+    });
+
+    if (typeof salvarEstadoOriginal === "function") {
+      salvarEstadoOriginal();
+    }
+
+    if (typeof atualizarDatalistInsumos === "function") atualizarDatalistInsumos();
+    if (typeof atualizarDatalistBases === "function") atualizarDatalistBases();
+    if (typeof atualizarDatalistSabores === "function") atualizarDatalistSabores();
+    if (typeof atualizarBadgesCabecalho === "function") atualizarBadgesCabecalho();
+
+    const abaAtivaBtn = document.querySelector(".tab-btn.active");
+    const abaId = abaAtivaBtn ? abaAtivaBtn.id.replace("tab-", "") : "inicio";
+    if (typeof mudarAba === "function") mudarAba(abaId);
+  }
+
+  async function iniciarSincronizacaoFirestore() {
+    try {
+      const snapInicial = await getDoc(docRef);
+      if (snapInicial.exists()) {
+        aplicarDadosNuvemNaTela(snapInicial.data());
+      } else if (typeof appState !== "undefined") {
+        window.salvarEstado();
+      }
+    } catch (err) {
+      console.error("Erro ao carregar dados iniciais do Firestore:", err);
+    }
+
+    if (unsubscribeFirestore) unsubscribeFirestore();
+    unsubscribeFirestore = onSnapshot(docRef, (snapshot) => {
+      if (ignorarProximoSnapshot) {
+        ignorarProximoSnapshot = false;
+        return;
+      }
+      if (snapshot.exists()) {
+        aplicarDadosNuvemNaTela(snapshot.data());
+      }
+    });
+  }
+
+  async function fazerLoginGoogle() {
+    if (msgErroLogin) msgErroLogin.classList.add("hidden");
+    try {
+      await signInWithPopup(auth, provider);
+    } catch (error) {
+      if (error.code === "auth/popup-closed-by-user") return;
+      console.error("Erro no login:", error.code, error.message);
+      if (msgErroLogin) {
+        msgErroLogin.textContent = `Erro ao entrar (${error.code}): ${error.message}`;
+        msgErroLogin.classList.remove("hidden");
+      }
+    }
+  }
 
   onAuthStateChanged(auth, (user) => {
-    if (!botao) return;
     if (user) {
-      const primeiroNome = (user.displayName || user.email || "Usuário").split(" ")[0];
-      botao.innerHTML = `👤 ${primeiroNome} (Sair)`;
-      botao.title = `Logado como ${user.email} — Clique para sair`;
+      if (telaBloqueio) telaBloqueio.classList.add("hidden");
+      if (btnTopo) {
+        const primeiroNome = (user.displayName || user.email || "Usuário").split(" ")[0];
+        btnTopo.innerHTML = `👤 ${primeiroNome} (Sair)`;
+        btnTopo.title = `Logado como ${user.email} — Clique para sair`;
+      }
+      iniciarSincronizacaoFirestore();
     } else {
-      botao.innerHTML = `🔐 Login`;
-      botao.title = "Fazer login com Google";
+      if (unsubscribeFirestore) {
+        unsubscribeFirestore();
+        unsubscribeFirestore = null;
+      }
+      if (telaBloqueio) telaBloqueio.classList.remove("hidden");
+      if (btnTopo) {
+        btnTopo.innerHTML = `🔐 Login`;
+        btnTopo.title = "Fazer login com Google";
+      }
     }
   });
 
-  if (botao) {
-    botao.addEventListener("click", async () => {
+  if (btnBloqueio) {
+    btnBloqueio.addEventListener("click", fazerLoginGoogle);
+  }
+
+  if (btnTopo) {
+    btnTopo.addEventListener("click", async () => {
       if (auth.currentUser) {
         await signOut(auth);
-        return;
-      }
-      try {
-        await signInWithPopup(auth, provider);
-      } catch (error) {
-        if (error.code === "auth/popup-closed-by-user") return;
-        console.error("Erro no login:", error.code, error.message);
-        alert(`Falha no login (${error.code}): ${error.message}`);
+      } else {
+        fazerLoginGoogle();
       }
     });
   }
