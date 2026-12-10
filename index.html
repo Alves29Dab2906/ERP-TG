@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>ERP - Terrinha Gourmet</title>
     <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -67,6 +68,10 @@
 
             <!-- Ações de Menu Iniciar, Backup, Restauração, Demo e Reset -->
             <div class="flex items-center gap-2 flex-wrap">
+                <div class="hidden sm:flex flex-col text-right border-r border-chocolate-700 pr-3 mr-1 cursor-pointer" onclick="mudarAba('historico')" title="Saldo realizado em caixa">
+                    <span class="text-[10px] uppercase tracking-wider text-creme-300 leading-none">Saldo em Caixa</span>
+                    <span id="header-saldo-caixa" class="text-sm font-bold text-emerald-400 leading-tight">R$ 0,00</span>
+                </div>
                 <button type="button" onclick="mudarAba('inicio')" title="Voltar ao Menu Iniciar" class="text-xs bg-caramelo-500 hover:bg-caramelo-600 text-white font-semibold px-3 py-2 rounded-lg transition flex items-center gap-1.5 shadow-sm cursor-pointer">
                     <span>🏠</span>
                     <span>Menu</span>
@@ -98,6 +103,9 @@
             <div class="max-w-6xl mx-auto px-2 sm:px-6 flex overflow-x-auto no-scrollbar gap-1">
                 <button type="button" onclick="mudarAba('inicio')" id="tab-inicio" class="tab-btn px-3 py-3 text-xs sm:text-sm font-semibold border-b-2 border-caramelo-500 text-white whitespace-nowrap flex items-center gap-1.5 transition cursor-pointer">
                     <span>🏠</span> Menu Iniciar
+                </button>
+                <button type="button" onclick="mudarAba('painel')" id="tab-painel" class="tab-btn px-3 py-3 text-xs sm:text-sm font-medium border-b-2 border-transparent text-creme-300 hover:text-white whitespace-nowrap flex items-center gap-1.5 transition cursor-pointer">
+                    <span>📈</span> Painel Executivo
                 </button>
                 <button type="button" onclick="mudarAba('venda')" id="tab-venda" class="tab-btn px-3 py-3 text-xs sm:text-sm font-medium border-b-2 border-transparent text-creme-300 hover:text-white whitespace-nowrap flex items-center gap-1.5 transition cursor-pointer">
                     <span>🛒</span> Vendas & Caixa
@@ -137,6 +145,9 @@
                 </button>
                 <button type="button" onclick="mudarAba('rentabilidade')" id="tab-rentabilidade" class="tab-btn px-3 py-3 text-xs sm:text-sm font-medium border-b-2 border-transparent text-creme-300 hover:text-white whitespace-nowrap flex items-center gap-1.5 transition cursor-pointer">
                     <span>📈</span> Custos & Lucro
+                </button>
+                <button type="button" onclick="mudarAba('metas')" id="tab-metas" class="tab-btn px-3 py-3 text-xs sm:text-sm font-medium border-b-2 border-transparent text-creme-300 hover:text-white whitespace-nowrap flex items-center gap-1.5 transition cursor-pointer">
+                    <span>🎯</span> Metas
                 </button>
                 <button type="button" onclick="mudarAba('catalogo')" id="tab-catalogo" class="tab-btn px-3 py-3 text-xs sm:text-sm font-medium border-b-2 border-transparent text-creme-300 hover:text-white whitespace-nowrap flex items-center gap-1.5 transition cursor-pointer">
                     <span>🍰</span> Produtos & Sabores
@@ -201,6 +212,200 @@
                 <div id="grid-menu-gestao" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"></div>
             </div>
         </section>
+
+        <!-- ----------------------------------------------------------------- -->
+        <!-- MELHORIA: PAINEL EXECUTIVO (KPIs, gráfico, ranking, calendário)   -->
+        <!-- ----------------------------------------------------------------- -->
+        <section id="sec-painel" class="aba-conteudo hidden space-y-6">
+            <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+                <div>
+                    <span class="text-[11px] font-bold uppercase tracking-wider bg-caramelo-500/15 text-caramelo-700 px-2.5 py-0.5 rounded-full">Visão Geral</span>
+                    <h2 class="text-2xl font-bold text-chocolate-900 mt-1">Painel Executivo</h2>
+                    <p class="text-sm text-chocolate-700">Faturamento, lucro líquido real, estoque pronto e contas a receber, com gráfico, ranking e calendário de operações.</p>
+                </div>
+                <div class="flex items-center gap-2">
+                    <select id="pn-filtro-periodo" onchange="renderizarPainelExecutivo()" class="rounded-xl border border-creme-300 bg-white px-3 py-2.5 text-sm font-semibold text-chocolate-900 focus:border-caramelo-500 focus:outline-none cursor-pointer">
+                        <option value="hoje">Hoje</option>
+                        <option value="7dias">Últimos 7 dias</option>
+                        <option value="mes" selected>Este mês</option>
+                        <option value="tudo">Todo o período</option>
+                    </select>
+                    <button type="button" onclick="mudarAba('venda')" class="bg-caramelo-500 hover:bg-caramelo-600 text-white text-sm font-semibold px-4 py-2.5 rounded-xl shadow-sm transition cursor-pointer">🛒 Nova Venda</button>
+                </div>
+            </div>
+
+            <!-- KPIs -->
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+                <div class="bg-white rounded-2xl border border-creme-200 p-4 shadow-sm">
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-chocolate-700">💰 Faturamento Bruto</span>
+                    <p id="pn-kpi-faturamento" class="text-xl sm:text-2xl font-bold text-chocolate-900 mt-1.5">R$ 0,00</p>
+                    <p id="pn-kpi-unidades" class="text-[11px] text-chocolate-700 mt-0.5">0 unidades vendidas</p>
+                </div>
+                <div class="bg-white rounded-2xl border border-creme-200 p-4 shadow-sm">
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-chocolate-700">📈 Lucro Líquido Real</span>
+                    <p id="pn-kpi-lucro" class="text-xl sm:text-2xl font-bold text-emerald-700 mt-1.5">R$ 0,00</p>
+                    <p id="pn-kpi-margem" class="text-[11px] text-chocolate-700 mt-0.5">Margem líquida: 0%</p>
+                </div>
+                <div class="bg-white rounded-2xl border border-creme-200 p-4 shadow-sm">
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-chocolate-700">📦 Estoque Pronto</span>
+                    <p id="pn-kpi-estoque" class="text-xl sm:text-2xl font-bold text-chocolate-900 mt-1.5">0 un.</p>
+                    <p id="pn-kpi-estoque-valor" class="text-[11px] text-chocolate-700 mt-0.5">Potencial: R$ 0,00</p>
+                </div>
+                <div class="bg-white rounded-2xl border border-amber-200 p-4 shadow-sm cursor-pointer hover:border-amber-400 transition" onclick="mudarAba('historico')">
+                    <span class="text-[11px] font-bold uppercase tracking-wider text-amber-800">⏳ A Receber (Pendente)</span>
+                    <p id="pn-kpi-receber" class="text-xl sm:text-2xl font-bold text-amber-700 mt-1.5">R$ 0,00</p>
+                    <p id="pn-kpi-receber-qtd" class="text-[11px] text-chocolate-700 mt-0.5">0 pendências ativas</p>
+                </div>
+            </div>
+
+            <!-- Alertas inteligentes -->
+            <div id="pn-alertas" class="hidden bg-red-50 border border-red-200 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="flex items-start gap-3">
+                    <span class="text-xl">🚨</span>
+                    <div>
+                        <h4 class="text-sm font-bold text-red-900">Atenção ao Estoque</h4>
+                        <p id="pn-alertas-texto" class="text-xs text-red-900/90 mt-0.5"></p>
+                    </div>
+                </div>
+                <div class="flex gap-2 shrink-0">
+                    <button type="button" onclick="mudarAba('reposicao')" class="bg-red-700 hover:bg-red-800 text-white text-xs font-semibold px-3.5 py-2 rounded-lg transition cursor-pointer">Ver Reposição</button>
+                    <button type="button" onclick="mudarAba('producao')" class="bg-white hover:bg-red-100 text-red-800 border border-red-200 text-xs font-semibold px-3.5 py-2 rounded-lg transition cursor-pointer">Registrar Produção</button>
+                </div>
+            </div>
+
+            <!-- Gráfico + Ranking -->
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6">
+                <div class="lg:col-span-2 bg-white rounded-2xl border border-creme-200 p-5 shadow-sm">
+                    <div class="flex items-center justify-between gap-2 mb-3">
+                        <h3 class="text-base font-bold text-chocolate-900">Desempenho Financeiro</h3>
+                        <span id="pn-periodo-rotulo" class="text-[11px] font-semibold text-chocolate-700 bg-creme-100 px-2.5 py-1 rounded-full">Este mês</span>
+                    </div>
+                    <div id="pn-grafico-wrap" class="relative h-64">
+                        <canvas id="pn-grafico"></canvas>
+                    </div>
+                    <div id="pn-grafico-fallback" class="hidden space-y-2.5"></div>
+                </div>
+                <div class="bg-white rounded-2xl border border-creme-200 p-5 shadow-sm">
+                    <h3 class="text-base font-bold text-chocolate-900 mb-3">🏆 Campeões de Venda</h3>
+                    <div id="pn-ranking" class="space-y-3"></div>
+                </div>
+            </div>
+
+            <!-- Calendário Operacional -->
+            <div class="bg-white rounded-2xl border border-creme-200 p-5 shadow-sm space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <h3 class="text-base font-bold text-chocolate-900">📅 Calendário de Operações</h3>
+                        <p class="text-xs text-chocolate-700">Clique em um dia para ver vendas, produções, compras, despesas, perdas e entregas de encomendas.</p>
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <button type="button" onclick="pnMudarMesCalendario(-1)" title="Mês anterior" class="w-9 h-9 rounded-xl bg-creme-100 hover:bg-creme-200 text-chocolate-900 font-bold cursor-pointer">&lsaquo;</button>
+                        <span id="pn-cal-titulo" class="min-w-[9rem] text-center text-sm font-bold text-chocolate-900 capitalize">Mês Ano</span>
+                        <button type="button" onclick="pnMudarMesCalendario(1)" title="Próximo mês" class="w-9 h-9 rounded-xl bg-creme-100 hover:bg-creme-200 text-chocolate-900 font-bold cursor-pointer">&rsaquo;</button>
+                        <button type="button" onclick="pnIrParaHoje()" class="ml-1 text-xs font-semibold bg-chocolate-900 hover:bg-chocolate-800 text-white px-3 py-2 rounded-xl cursor-pointer">Hoje</button>
+                    </div>
+                </div>
+                <div class="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-chocolate-700">
+                    <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-emerald-500"></span> Vendas</span>
+                    <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-sky-500"></span> Produção</span>
+                    <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-violet-500"></span> Compras</span>
+                    <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-red-500"></span> Despesas</span>
+                    <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-amber-500"></span> Entrega de encomenda</span>
+                    <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-gray-500"></span> Perdas</span>
+                </div>
+                <div class="grid grid-cols-7 gap-1.5 text-center text-[11px] font-bold uppercase tracking-wider text-chocolate-700">
+                    <div>Dom</div><div>Seg</div><div>Ter</div><div>Qua</div><div>Qui</div><div>Sex</div><div>Sáb</div>
+                </div>
+                <div id="pn-cal-grid" class="grid grid-cols-7 gap-1.5"></div>
+                <div id="pn-cal-detalhe" class="hidden bg-creme-50 border border-creme-200 rounded-xl p-4 space-y-2">
+                    <div class="flex items-center justify-between gap-2">
+                        <h4 id="pn-cal-detalhe-titulo" class="text-sm font-bold text-chocolate-900">Movimentações do dia</h4>
+                        <button type="button" onclick="document.getElementById('pn-cal-detalhe').classList.add('hidden')" class="text-xs font-semibold text-caramelo-600 hover:underline cursor-pointer">Fechar</button>
+                    </div>
+                    <div id="pn-cal-detalhe-lista" class="space-y-1.5 text-xs"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ----------------------------------------------------------------- -->
+        <!-- MELHORIA: SIMULADOR DE METAS (quantas unidades vender por dia)    -->
+        <!-- ----------------------------------------------------------------- -->
+        <section id="sec-metas" class="aba-conteudo hidden space-y-6">
+            <div>
+                <span class="text-[11px] font-bold uppercase tracking-wider bg-caramelo-500/15 text-caramelo-700 px-2.5 py-0.5 rounded-full">Metas</span>
+                <h2 class="text-2xl font-bold text-chocolate-900 mt-1">Simulador de Metas de Lucro</h2>
+                <p class="text-sm text-chocolate-700">Descubra quantas unidades você precisa vender por mês e por dia para atingir a meta de lucro líquido mensal.</p>
+            </div>
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
+                <div class="bg-white rounded-2xl border border-creme-200 p-5 sm:p-6 shadow-sm space-y-4">
+                    <h3 class="text-base font-bold text-chocolate-900 border-b border-creme-200 pb-2">Parâmetros da Simulação</h3>
+                    <div>
+                        <label for="mt-meta-lucro" class="block text-xs font-semibold text-chocolate-800 mb-1">Meta de Lucro Líquido Mensal (R$)</label>
+                        <input type="number" id="mt-meta-lucro" value="2500" min="0" step="50" oninput="calcularSimulacaoMetas()" class="w-full rounded-xl border border-creme-300 bg-creme-50 px-3.5 py-2.5 text-sm font-bold text-chocolate-900 focus:border-caramelo-500 focus:outline-none">
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label for="mt-preco" class="block text-xs font-semibold text-chocolate-800 mb-1">Preço Médio de Venda (R$)</label>
+                            <input type="number" id="mt-preco" value="8.00" min="0" step="0.5" oninput="calcularSimulacaoMetas()" class="w-full rounded-xl border border-creme-300 bg-creme-50 px-3.5 py-2.5 text-sm focus:border-caramelo-500 focus:outline-none">
+                        </div>
+                        <div>
+                            <label for="mt-custo" class="block text-xs font-semibold text-chocolate-800 mb-1">Custo Médio por Unidade (R$)</label>
+                            <input type="number" id="mt-custo" value="2.85" min="0" step="0.1" oninput="calcularSimulacaoMetas()" class="w-full rounded-xl border border-creme-300 bg-creme-50 px-3.5 py-2.5 text-sm focus:border-caramelo-500 focus:outline-none">
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label for="mt-fixos" class="block text-xs font-semibold text-chocolate-800 mb-1">Custos Fixos Mensais (R$)</label>
+                            <input type="number" id="mt-fixos" value="350" min="0" step="10" oninput="calcularSimulacaoMetas()" class="w-full rounded-xl border border-creme-300 bg-creme-50 px-3.5 py-2.5 text-sm focus:border-caramelo-500 focus:outline-none">
+                        </div>
+                        <div>
+                            <label for="mt-dias" class="block text-xs font-semibold text-chocolate-800 mb-1">Dias Trabalhados no Mês</label>
+                            <input type="number" id="mt-dias" value="24" min="1" max="31" oninput="calcularSimulacaoMetas()" class="w-full rounded-xl border border-creme-300 bg-creme-50 px-3.5 py-2.5 text-sm focus:border-caramelo-500 focus:outline-none">
+                        </div>
+                    </div>
+                    <button type="button" onclick="preencherMetasComDadosReais()" class="text-xs font-semibold text-caramelo-600 hover:underline cursor-pointer">✨ Puxar médias reais do meu catálogo e das despesas fixas do mês</button>
+                </div>
+
+                <div class="bg-chocolate-900 text-creme-50 rounded-2xl p-5 sm:p-6 shadow-sm space-y-4">
+                    <div>
+                        <span class="text-[11px] font-bold uppercase tracking-wider text-caramelo-500">Resultado Projetado</span>
+                        <h3 class="text-xl font-bold mt-0.5">Plano de Ação do Mês</h3>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div class="bg-chocolate-800 border border-chocolate-700 rounded-xl p-3.5">
+                            <span class="text-[11px] text-creme-300">Vendas no Mês</span>
+                            <p id="mt-res-mes" class="text-xl font-bold text-caramelo-500 mt-0.5">0 un.</p>
+                        </div>
+                        <div class="bg-chocolate-800 border border-chocolate-700 rounded-xl p-3.5">
+                            <span class="text-[11px] text-creme-300">Meta Diária</span>
+                            <p id="mt-res-dia" class="text-xl font-bold text-emerald-400 mt-0.5">0 un./dia</p>
+                        </div>
+                        <div class="bg-chocolate-800 border border-chocolate-700 rounded-xl p-3.5">
+                            <span class="text-[11px] text-creme-300">Faturamento Necessário</span>
+                            <p id="mt-res-faturamento" class="text-base font-bold text-white mt-0.5">R$ 0,00</p>
+                        </div>
+                        <div class="bg-chocolate-800 border border-chocolate-700 rounded-xl p-3.5">
+                            <span class="text-[11px] text-creme-300">Margem de Contribuição</span>
+                            <p id="mt-res-margem" class="text-base font-bold text-white mt-0.5">R$ 0,00 /un.</p>
+                        </div>
+                    </div>
+                    <p id="mt-res-insight" class="text-xs text-creme-200 bg-chocolate-800/70 border border-chocolate-700 rounded-xl p-3 leading-relaxed">Ajuste os valores ao lado para ver sua meta diária de produção e vendas.</p>
+                </div>
+            </div>
+
+            <!-- Progresso real do mês -->
+            <div class="bg-white rounded-2xl border border-creme-200 p-5 shadow-sm space-y-2">
+                <div class="flex items-center justify-between gap-2 flex-wrap">
+                    <h3 class="text-base font-bold text-chocolate-900">Progresso da Meta no Mês Atual</h3>
+                    <span id="mt-prog-percent" class="text-sm font-bold text-chocolate-900">0%</span>
+                </div>
+                <div class="w-full h-3 bg-creme-100 rounded-full overflow-hidden">
+                    <div id="mt-prog-barra" class="h-full bg-caramelo-500 rounded-full transition-all" style="width: 0%"></div>
+                </div>
+                <p id="mt-prog-texto" class="text-xs text-chocolate-700"></p>
+            </div>
+        </section>
+
 
         <!-- ----------------------------------------------------------------- -->
         <!-- ABA 0: VISÃO GERAL DO FLUXO OPERACIONAL (8 ETAPAS)                -->
@@ -1435,6 +1640,63 @@
                         <button type="button" onclick="dispararMensagemAvulsaCliente()" class="w-full bg-chocolate-900 hover:bg-chocolate-800 text-white text-sm font-semibold py-2.5 px-4 rounded-xl transition cursor-pointer">
                             Abrir Editor & Enviar &rarr;
                         </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- MELHORIA: Cardápio do Dia (WhatsApp) -->
+            <div class="bg-white rounded-2xl border border-creme-200 p-5 sm:p-6 shadow-sm space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <h3 class="text-base font-bold text-chocolate-900">🍰 Cardápio do Dia para WhatsApp</h3>
+                        <p class="text-xs text-chocolate-700">Gera automaticamente a lista de produtos e sabores do seu catálogo, com preço e quantidade pronta, para enviar aos clientes. Você pode editar o texto antes de enviar.</p>
+                    </div>
+                    <label class="flex items-center gap-2 text-xs font-semibold text-chocolate-800 cursor-pointer shrink-0">
+                        <input type="checkbox" id="cardapio-incluir-sem-estoque" onchange="gerarTextoCardapio()" class="rounded border-creme-300 text-caramelo-500 focus:ring-caramelo-500">
+                        Incluir itens sem estoque
+                    </label>
+                </div>
+                <textarea id="cardapio-texto" rows="11" class="w-full rounded-xl border border-creme-300 bg-creme-50 px-3.5 py-3 text-sm text-chocolate-900 focus:border-caramelo-500 focus:outline-none" placeholder="Clique em “Gerar cardápio” para montar o texto automaticamente."></textarea>
+                <div class="flex flex-col sm:flex-row gap-2">
+                    <button type="button" onclick="gerarTextoCardapio()" class="flex-1 bg-caramelo-500 hover:bg-caramelo-600 text-white text-sm font-semibold px-4 py-2.5 rounded-xl transition cursor-pointer">✨ Gerar cardápio</button>
+                    <button type="button" onclick="copiarTextoExtra('cardapio-texto')" class="flex-1 bg-chocolate-900 hover:bg-chocolate-800 text-white text-sm font-semibold px-4 py-2.5 rounded-xl transition cursor-pointer">📋 Copiar</button>
+                    <button type="button" onclick="enviarWhatsAppExtra('cardapio-texto')" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold px-4 py-2.5 rounded-xl transition cursor-pointer">💬 Enviar no WhatsApp</button>
+                </div>
+            </div>
+
+            <!-- MELHORIA: Scripts Rápidos de Atendimento -->
+            <div class="bg-white rounded-2xl border border-creme-200 p-5 sm:p-6 shadow-sm space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <h3 class="text-base font-bold text-chocolate-900">⚡ Scripts Rápidos de Atendimento</h3>
+                        <p class="text-xs text-chocolate-700">Mensagens prontas para o dia a dia. Edite o texto (inclusive a chave Pix) e ele fica salvo neste navegador.</p>
+                    </div>
+                    <button type="button" onclick="restaurarScriptsRapidos()" class="text-xs font-semibold text-caramelo-600 hover:underline cursor-pointer shrink-0">↺ Restaurar textos padrão</button>
+                </div>
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+                    <div class="bg-creme-50 border border-creme-200 rounded-xl p-4 space-y-2">
+                        <span class="text-xs font-bold text-chocolate-900">💳 Confirmação de Pedido & Pix</span>
+                        <textarea id="rapido-pix" rows="6" oninput="salvarScriptsRapidos()" class="w-full rounded-lg border border-creme-300 bg-white px-3 py-2 text-xs text-chocolate-900 focus:border-caramelo-500 focus:outline-none"></textarea>
+                        <div class="flex gap-2">
+                            <button type="button" onclick="copiarTextoExtra('rapido-pix')" class="flex-1 bg-chocolate-900 hover:bg-chocolate-800 text-white text-xs font-semibold px-3 py-2 rounded-lg cursor-pointer">Copiar</button>
+                            <button type="button" onclick="enviarWhatsAppExtra('rapido-pix')" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-3 py-2 rounded-lg cursor-pointer">WhatsApp</button>
+                        </div>
+                    </div>
+                    <div class="bg-creme-50 border border-creme-200 rounded-xl p-4 space-y-2">
+                        <span class="text-xs font-bold text-chocolate-900">🛵 Pedido Saiu para Entrega</span>
+                        <textarea id="rapido-entrega" rows="6" oninput="salvarScriptsRapidos()" class="w-full rounded-lg border border-creme-300 bg-white px-3 py-2 text-xs text-chocolate-900 focus:border-caramelo-500 focus:outline-none"></textarea>
+                        <div class="flex gap-2">
+                            <button type="button" onclick="copiarTextoExtra('rapido-entrega')" class="flex-1 bg-chocolate-900 hover:bg-chocolate-800 text-white text-xs font-semibold px-3 py-2 rounded-lg cursor-pointer">Copiar</button>
+                            <button type="button" onclick="enviarWhatsAppExtra('rapido-entrega')" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-3 py-2 rounded-lg cursor-pointer">WhatsApp</button>
+                        </div>
+                    </div>
+                    <div class="bg-creme-50 border border-creme-200 rounded-xl p-4 space-y-2">
+                        <span class="text-xs font-bold text-chocolate-900">🤎 Pós-venda & Avaliação</span>
+                        <textarea id="rapido-pos" rows="6" oninput="salvarScriptsRapidos()" class="w-full rounded-lg border border-creme-300 bg-white px-3 py-2 text-xs text-chocolate-900 focus:border-caramelo-500 focus:outline-none"></textarea>
+                        <div class="flex gap-2">
+                            <button type="button" onclick="copiarTextoExtra('rapido-pos')" class="flex-1 bg-chocolate-900 hover:bg-chocolate-800 text-white text-xs font-semibold px-3 py-2 rounded-lg cursor-pointer">Copiar</button>
+                            <button type="button" onclick="enviarWhatsAppExtra('rapido-pos')" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-3 py-2 rounded-lg cursor-pointer">WhatsApp</button>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -7233,6 +7495,668 @@
             atualizarDatalistSabores();
             atualizarBadgesCabecalho();
             mudarAba('inicio');
+        });
+    </script>
+    <script>
+
+        // =====================================================================
+        // MELHORIAS ADICIONADAS (módulo extra)
+        // Este bloco só ACRESCENTA recursos. Nenhuma função original foi
+        // reescrita: as poucas integrações usam "wrappers" que chamam a função
+        // original primeiro e depois executam o complemento.
+        // =====================================================================
+
+        function extEsc(s) {
+            return String(s === undefined || s === null ? '' : s).replace(/[&<>"']/g, c => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            }[c]));
+        }
+
+        // ---------------------------------------------------------------
+        // 1. SALDO EM CAIXA SEMPRE VISÍVEL NO CABEÇALHO
+        // ---------------------------------------------------------------
+        function atualizarSaldoCabecalhoExtra() {
+            const el = document.getElementById('header-saldo-caixa');
+            if (!el) return;
+            try {
+                const { saldoRealizado } = calcularResumoFinanceiroCaixa();
+                el.textContent = formatarMoeda(saldoRealizado);
+                el.classList.toggle('text-emerald-400', saldoRealizado >= 0);
+                el.classList.toggle('text-red-400', saldoRealizado < 0);
+            } catch (err) {
+                console.warn('Aviso ao atualizar saldo do cabeçalho:', err);
+            }
+        }
+
+        const _atualizarBadgesCabecalhoOriginal = window.atualizarBadgesCabecalho;
+        window.atualizarBadgesCabecalho = function () {
+            _atualizarBadgesCabecalhoOriginal.apply(this, arguments);
+            atualizarSaldoCabecalhoExtra();
+        };
+
+        // ---------------------------------------------------------------
+        // 2. SETAS LATERAIS NA BARRA DE ABAS (rolagem horizontal)
+        // ---------------------------------------------------------------
+        function rolarNavegacao(deslocamento) {
+            const rolagem = document.getElementById('nav-tabs-scroll');
+            if (!rolagem) return;
+            rolagem.scrollBy({ left: deslocamento, behavior: 'smooth' });
+        }
+
+        function atualizarSetasNavegacao() {
+            const rolagem = document.getElementById('nav-tabs-scroll');
+            const esq = document.getElementById('btn-nav-left');
+            const dir = document.getElementById('btn-nav-right');
+            if (!rolagem || !esq || !dir) return;
+            const noInicio = rolagem.scrollLeft <= 2;
+            const noFim = rolagem.scrollLeft + rolagem.clientWidth >= rolagem.scrollWidth - 2;
+            const aplicar = (btn, desativada) => {
+                btn.classList.toggle('opacity-30', desativada);
+                btn.classList.toggle('cursor-default', desativada);
+                btn.classList.toggle('hover:bg-chocolate-700', !desativada);
+                btn.classList.toggle('hover:text-caramelo-500', !desativada);
+            };
+            aplicar(esq, noInicio);
+            aplicar(dir, noFim);
+        }
+
+        function iniciarSetasNavegacaoExtra() {
+            const nav = document.querySelector('header nav');
+            if (!nav || !nav.firstElementChild || document.getElementById('nav-tabs-scroll')) return;
+            const rolagem = nav.firstElementChild;
+            rolagem.id = 'nav-tabs-scroll';
+            rolagem.classList.add('flex-1', 'min-w-0');
+
+            // Envoltório flexível relativo em volta da barra de abas
+            const envoltorio = document.createElement('div');
+            envoltorio.className = 'relative max-w-6xl mx-auto flex items-center';
+            nav.insertBefore(envoltorio, rolagem);
+            envoltorio.appendChild(rolagem);
+
+            const criarSeta = (id, direcao) => {
+                const b = document.createElement('button');
+                b.id = id;
+                b.type = 'button';
+                b.setAttribute('aria-label', direcao < 0 ? 'Rolar abas para a esquerda' : 'Rolar abas para a direita');
+                b.className = 'flex-shrink-0 self-stretch px-2.5 sm:px-3 bg-chocolate-800/95 hover:bg-chocolate-700 text-creme-100 hover:text-caramelo-500 ' +
+                    (direcao < 0 ? 'border-r' : 'border-l') + ' border-chocolate-700 shadow-md z-10 transition-all duration-200 flex items-center cursor-pointer';
+                b.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 sm:w-5 sm:h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="' +
+                    (direcao < 0 ? '15 18 9 12 15 6' : '9 18 15 12 9 6') + '"></polyline></svg>';
+                b.addEventListener('click', () => rolarNavegacao(direcao * 260));
+                return b;
+            };
+            envoltorio.insertBefore(criarSeta('btn-nav-left', -1), rolagem);
+            envoltorio.appendChild(criarSeta('btn-nav-right', 1));
+
+            rolagem.addEventListener('scroll', atualizarSetasNavegacao, { passive: true });
+            window.addEventListener('resize', atualizarSetasNavegacao);
+            window.addEventListener('load', atualizarSetasNavegacao);
+            atualizarSetasNavegacao();
+            setTimeout(atualizarSetasNavegacao, 300);
+        }
+
+        // ---------------------------------------------------------------
+        // 3. PAINEL EXECUTIVO (KPIs, alertas, gráfico, ranking, calendário)
+        // ---------------------------------------------------------------
+        let pnGrafico = null;
+        let pnCalData = (function () { const d = new Date(); d.setDate(1); return d; })();
+        let pnDiaSelecionado = null;
+
+        function pnIntervalo(periodo) {
+            const hoje = obterDataHojeISO();
+            if (periodo === 'hoje') return { ini: hoje, fim: hoje, rotulo: 'Hoje' };
+            if (periodo === '7dias') return { ini: somarDiasISO(hoje, -6), fim: hoje, rotulo: 'Últimos 7 dias' };
+            if (periodo === 'mes') {
+                const ym = hoje.slice(0, 7);
+                return { ini: ym + '-01', fim: ym + '-31', rotulo: 'Este mês' };
+            }
+            return { ini: '', fim: '', rotulo: 'Todo o período' };
+        }
+
+        function pnItensDaVenda(v) {
+            if (Array.isArray(v.itens) && v.itens.length > 0) {
+                return v.itens.map(i => {
+                    const qtd = Number(i.quantidade || 0);
+                    const total = i.subtotalItem !== undefined && i.subtotalItem !== null
+                        ? Number(i.subtotalItem)
+                        : qtd * Number(i.valorUnitario || 0);
+                    return {
+                        nome: (i.produtoNome || 'Item') + (i.saborNome ? ' — ' + i.saborNome : ''),
+                        qtd,
+                        total
+                    };
+                });
+            }
+            return [{
+                nome: (v.produtoNome || 'Item') + (v.saborNome ? ' — ' + v.saborNome : ''),
+                qtd: Number(v.quantidade || 0),
+                total: Number(v.subtotal !== undefined ? v.subtotal : (v.valorFinal || 0))
+            }];
+        }
+
+        function renderizarPainelExecutivo() {
+            const sel = document.getElementById('pn-filtro-periodo');
+            if (!sel) return;
+            const { ini, fim, rotulo } = pnIntervalo(sel.value);
+            const r = calcularResultadoPeriodo(ini, fim);
+
+            const vendasPeriodo = (appState.vendas || []).filter(v => (!ini || v.data >= ini) && (!fim || v.data <= fim));
+            const itensPeriodo = [];
+            vendasPeriodo.forEach(v => pnItensDaVenda(v).forEach(i => itensPeriodo.push(i)));
+            const unidades = itensPeriodo.reduce((acc, i) => acc + i.qtd, 0);
+
+            // KPIs
+            document.getElementById('pn-periodo-rotulo').textContent = rotulo;
+            document.getElementById('pn-kpi-faturamento').textContent = formatarMoeda(r.receitaLiquida);
+            document.getElementById('pn-kpi-unidades').textContent =
+                `${formatarQtd(unidades)} ${unidades === 1 ? 'unidade vendida' : 'unidades vendidas'} • ${vendasPeriodo.length} ${vendasPeriodo.length === 1 ? 'venda' : 'vendas'}`;
+
+            const elLucro = document.getElementById('pn-kpi-lucro');
+            elLucro.textContent = formatarMoeda(r.lucroLiquido);
+            elLucro.classList.toggle('text-emerald-700', r.lucroLiquido >= 0);
+            elLucro.classList.toggle('text-red-700', r.lucroLiquido < 0);
+            document.getElementById('pn-kpi-margem').textContent = `Margem líquida: ${r.margemLiquida.toFixed(1)}%`;
+
+            let estoqueUn = 0;
+            let estoquePotencial = 0;
+            (appState.produtos || []).forEach(p => (p.sabores || []).forEach(s => {
+                const q = Number(s.estoqueQtd || 0);
+                estoqueUn += q;
+                estoquePotencial += q * Number(s.preco || 0);
+            }));
+            document.getElementById('pn-kpi-estoque').textContent = `${formatarQtd(estoqueUn)} un.`;
+            document.getElementById('pn-kpi-estoque-valor').textContent = `Potencial de venda: ${formatarMoeda(estoquePotencial)}`;
+
+            const { vendasPendentes, totalPendente } = calcularResumoFinanceiroCaixa();
+            document.getElementById('pn-kpi-receber').textContent = formatarMoeda(totalPendente);
+            document.getElementById('pn-kpi-receber-qtd').textContent =
+                `${vendasPendentes.length} ${vendasPendentes.length === 1 ? 'pendência ativa' : 'pendências ativas'}`;
+
+            // Alertas (reposição de insumos + produtos prontos acabando)
+            let repor = [];
+            try {
+                repor = calcularAnaliseReposicao().resultados.filter(x => x.precisaComprar);
+            } catch (err) {
+                console.warn('Aviso ao calcular reposição para o painel:', err);
+            }
+            const jaVendidos = new Set();
+            (appState.vendas || []).forEach(v => pnItensDaVenda(v).forEach(i => jaVendidos.add(i.nome)));
+            const acabando = [];
+            (appState.produtos || []).forEach(p => (p.sabores || []).forEach(s => {
+                const nome = (p.nome || 'Item') + (s.nome ? ' — ' + s.nome : '');
+                const q = Number(s.estoqueQtd || 0);
+                if (q <= 3 && jaVendidos.has(nome)) acabando.push(`${nome} (${formatarQtd(q)} un.)`);
+            }));
+
+            const boxAlerta = document.getElementById('pn-alertas');
+            const partes = [];
+            if (acabando.length > 0) partes.push('Pronto para venda acabando: ' + acabando.map(extEsc).join(', '));
+            if (repor.length > 0) partes.push('Insumos para repor: ' + repor.map(x => extEsc(x.nome)).join(', '));
+            if (partes.length > 0) {
+                document.getElementById('pn-alertas-texto').innerHTML = partes.join(' &nbsp;|&nbsp; ');
+                boxAlerta.classList.remove('hidden');
+            } else {
+                boxAlerta.classList.add('hidden');
+            }
+
+            // Ranking de campeões de venda
+            const mapa = {};
+            itensPeriodo.forEach(i => {
+                if (!mapa[i.nome]) mapa[i.nome] = { qtd: 0, total: 0 };
+                mapa[i.nome].qtd += i.qtd;
+                mapa[i.nome].total += i.total;
+            });
+            const ranking = Object.entries(mapa).sort((a, b) => b[1].qtd - a[1].qtd).slice(0, 8);
+            const elRanking = document.getElementById('pn-ranking');
+            if (ranking.length === 0) {
+                elRanking.innerHTML = '<p class="text-xs text-chocolate-700 text-center py-8">Nenhuma venda no período selecionado.</p>';
+            } else {
+                const maxQtd = ranking[0][1].qtd || 1;
+                elRanking.innerHTML = ranking.map(([nome, d], idx) => `
+                    <div class="space-y-1">
+                        <div class="flex justify-between gap-2 text-xs">
+                            <span class="font-bold text-chocolate-900 truncate">${idx + 1}. ${extEsc(nome)}</span>
+                            <span class="text-chocolate-700 font-semibold shrink-0">${formatarQtd(d.qtd)} un. • ${formatarMoeda(d.total)}</span>
+                        </div>
+                        <div class="w-full h-2 bg-creme-100 rounded-full overflow-hidden">
+                            <div class="h-full bg-caramelo-500 rounded-full" style="width: ${Math.max(4, (d.qtd / maxQtd) * 100)}%"></div>
+                        </div>
+                    </div>`).join('');
+            }
+
+            pnDesenharGrafico(r);
+            pnRenderizarCalendario();
+        }
+
+        function pnDesenharGrafico(r) {
+            const rotulos = ['Faturamento', 'Custo dos produtos', 'Despesas', 'Perdas', 'Lucro líquido'];
+            const valores = [
+                r.receitaLiquida,
+                r.cmv,
+                r.despFixas + r.despVariaveis,
+                r.perdasCusto,
+                r.lucroLiquido
+            ].map(n => Number(Number(n || 0).toFixed(2)));
+            const cores = ['#059669', '#B06737', '#DC2626', '#9CA3AF', r.lucroLiquido >= 0 ? '#2D1C14' : '#991B1B'];
+
+            const wrap = document.getElementById('pn-grafico-wrap');
+            const canvas = document.getElementById('pn-grafico');
+            const fallback = document.getElementById('pn-grafico-fallback');
+            if (!wrap || !canvas || !fallback) return;
+
+            if (typeof Chart === 'undefined') {
+                // Sem Chart.js (ex.: sem internet): mostra barras simples em CSS
+                wrap.classList.add('hidden');
+                fallback.classList.remove('hidden');
+                const maximo = Math.max(1, ...valores.map(v => Math.abs(v)));
+                fallback.innerHTML = rotulos.map((rot, i) => `
+                    <div class="space-y-1">
+                        <div class="flex justify-between text-xs">
+                            <span class="font-semibold text-chocolate-900">${rot}</span>
+                            <span class="font-bold text-chocolate-900">${formatarMoeda(valores[i])}</span>
+                        </div>
+                        <div class="w-full h-3 bg-creme-100 rounded-full overflow-hidden">
+                            <div class="h-full rounded-full" style="width:${Math.max(2, (Math.abs(valores[i]) / maximo) * 100)}%; background:${cores[i]}"></div>
+                        </div>
+                    </div>`).join('');
+                return;
+            }
+
+            wrap.classList.remove('hidden');
+            fallback.classList.add('hidden');
+            if (pnGrafico) pnGrafico.destroy();
+            pnGrafico = new Chart(canvas.getContext('2d'), {
+                type: 'bar',
+                data: {
+                    labels: rotulos,
+                    datasets: [{ label: 'Valores (R$)', data: valores, backgroundColor: cores, borderRadius: 8, maxBarThickness: 48 }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: { callbacks: { label: (ctx) => ' ' + formatarMoeda(ctx.parsed.y) } }
+                    },
+                    scales: {
+                        y: { beginAtZero: true, grid: { color: '#F8F4EC' }, ticks: { callback: (v) => 'R$ ' + v } },
+                        x: { grid: { display: false } }
+                    }
+                }
+            });
+        }
+
+        // ---- Calendário operacional ----
+        function pnIndexarEventos() {
+            const idx = { vendas: {}, producoes: {}, despesas: {}, compras: {}, perdas: {}, encomendas: {} };
+            const add = (mapa, data, obj) => {
+                if (!data) return;
+                if (!mapa[data]) mapa[data] = [];
+                mapa[data].push(obj);
+            };
+            (appState.vendas || []).forEach(v => add(idx.vendas, v.data, v));
+            (appState.producoes || []).forEach(p => add(idx.producoes, p.data, p));
+            (appState.despesas || []).forEach(d => add(idx.despesas, d.data, d));
+            (appState.compras || []).forEach(c => add(idx.compras, c.data, c));
+            (appState.perdas || []).forEach(p => add(idx.perdas, p.data, p));
+            (appState.encomendas || []).filter(e => e.status !== 'Entregue').forEach(e => add(idx.encomendas, e.dataEntrega, e));
+            return idx;
+        }
+
+        function pnMudarMesCalendario(delta) {
+            pnCalData.setMonth(pnCalData.getMonth() + delta);
+            pnRenderizarCalendario();
+        }
+
+        function pnIrParaHoje() {
+            pnCalData = new Date();
+            pnCalData.setDate(1);
+            pnRenderizarCalendario();
+            pnInspecionarDia(obterDataHojeISO());
+        }
+
+        function pnRenderizarCalendario() {
+            const grid = document.getElementById('pn-cal-grid');
+            if (!grid) return;
+            const ano = pnCalData.getFullYear();
+            const mes = pnCalData.getMonth();
+            document.getElementById('pn-cal-titulo').textContent =
+                pnCalData.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
+
+            const idx = pnIndexarEventos();
+            const primeiroDia = new Date(ano, mes, 1).getDay();
+            const diasNoMes = new Date(ano, mes + 1, 0).getDate();
+            const hoje = obterDataHojeISO();
+
+            let html = '';
+            for (let i = 0; i < primeiroDia; i++) {
+                html += '<div class="h-12 sm:h-14 rounded-xl bg-creme-50/60"></div>';
+            }
+            for (let dia = 1; dia <= diasNoMes; dia++) {
+                const iso = `${ano}-${String(mes + 1).padStart(2, '0')}-${String(dia).padStart(2, '0')}`;
+                const ehHoje = iso === hoje;
+                const selecionado = iso === pnDiaSelecionado;
+                const bolinhas = [
+                    idx.vendas[iso] ? 'bg-emerald-500' : '',
+                    idx.producoes[iso] ? 'bg-sky-500' : '',
+                    idx.compras[iso] ? 'bg-violet-500' : '',
+                    idx.despesas[iso] ? 'bg-red-500' : '',
+                    idx.encomendas[iso] ? 'bg-amber-500' : '',
+                    idx.perdas[iso] ? 'bg-gray-500' : ''
+                ].filter(Boolean).map(c => `<span class="w-2 h-2 rounded-full ${c}"></span>`).join('');
+                const borda = selecionado ? 'border-chocolate-900 bg-creme-100'
+                    : (ehHoje ? 'border-caramelo-500 bg-caramelo-500/10' : 'border-creme-200 bg-white hover:bg-creme-50');
+                html += `
+                    <button type="button" onclick="pnInspecionarDia('${iso}')" class="h-12 sm:h-14 p-1.5 rounded-xl border ${borda} flex flex-col items-start justify-between transition cursor-pointer">
+                        <span class="text-xs font-bold ${ehHoje ? 'text-caramelo-600' : 'text-chocolate-900'}">${dia}</span>
+                        <span class="flex items-center gap-0.5 flex-wrap">${bolinhas}</span>
+                    </button>`;
+            }
+            grid.innerHTML = html;
+        }
+
+        function pnInspecionarDia(iso) {
+            pnDiaSelecionado = iso;
+            const idx = pnIndexarEventos();
+            const caixa = document.getElementById('pn-cal-detalhe');
+            const lista = document.getElementById('pn-cal-detalhe-lista');
+            document.getElementById('pn-cal-detalhe-titulo').textContent = `Movimentações em ${formatarDataBR(iso)}`;
+
+            const linha = (cor, titulo, texto, valor, corValor) => `
+                <div class="p-2.5 rounded-lg ${cor} text-chocolate-900 flex items-start justify-between gap-3">
+                    <span><strong>${titulo}</strong> ${texto}</span>
+                    <strong class="shrink-0 ${corValor || ''}">${valor || ''}</strong>
+                </div>`;
+
+            let html = '';
+            let totalVendas = 0;
+            let totalSaidas = 0;
+            (idx.vendas[iso] || []).forEach(v => {
+                const valor = Number(v.valorFinal || 0);
+                totalVendas += valor;
+                const pend = v.statusPagamento === 'pendente' ? ' <em>(pendente)</em>' : '';
+                html += linha('bg-emerald-50', 'Venda',
+                    `${extEsc(v.clienteNome || 'Cliente')}: ${extEsc(v.resumoItens || pnItensDaVenda(v).map(i => i.qtd + 'x ' + i.nome).join(', '))}${pend}`,
+                    '+' + formatarMoeda(valor), 'text-emerald-700');
+            });
+            (idx.producoes[iso] || []).forEach(p => {
+                html += linha('bg-sky-50', 'Produção',
+                    `${formatarQtd(p.unidadesProduzidas)}x ${extEsc(p.produtoSaborNome || p.fichaNome || '')}`,
+                    'Custo ' + formatarMoeda(p.custoTotal), 'text-sky-700');
+            });
+            (idx.compras[iso] || []).forEach(c => {
+                const valor = Number(c.valorTotal || 0);
+                totalSaidas += valor;
+                html += linha('bg-violet-50', 'Compra',
+                    `${extEsc(c.insumoNome || '')}${c.fornecedor ? ' (' + extEsc(c.fornecedor) + ')' : ''}`,
+                    '-' + formatarMoeda(valor), 'text-violet-700');
+            });
+            (idx.despesas[iso] || []).forEach(d => {
+                const valor = Number(d.valor || 0);
+                totalSaidas += valor;
+                html += linha('bg-red-50', 'Despesa', extEsc(d.descricao || d.categoria || ''),
+                    '-' + formatarMoeda(valor), 'text-red-700');
+            });
+            (idx.perdas[iso] || []).forEach(p => {
+                html += linha('bg-gray-100', 'Perda/baixa',
+                    `${formatarQtd(p.quantidade)} ${extEsc(p.unidade || '')} de ${extEsc(p.nome || '')}`,
+                    '-' + formatarMoeda(p.custoTotal), 'text-gray-700');
+            });
+            (idx.encomendas[iso] || []).forEach(e => {
+                html += linha('bg-amber-50', 'Entrega de encomenda',
+                    `${extEsc(e.clienteNome || '')}: ${extEsc(e.descricao || 'Encomenda')}`,
+                    formatarMoeda(e.valorTotal), 'text-amber-800');
+            });
+
+            if (!html) {
+                html = '<p class="text-chocolate-700">Nenhuma movimentação registrada nesta data.</p>';
+            } else {
+                html += `<p class="text-[11px] text-chocolate-700 pt-1">Resumo do dia: vendas ${formatarMoeda(totalVendas)} • compras e despesas ${formatarMoeda(totalSaidas)}</p>`;
+            }
+            lista.innerHTML = html;
+            caixa.classList.remove('hidden');
+            pnRenderizarCalendario();
+        }
+
+        // ---------------------------------------------------------------
+        // 4. SIMULADOR DE METAS DE LUCRO
+        // ---------------------------------------------------------------
+        const METAS_STORAGE_KEY = 'doce_gestao_metas_v1';
+
+        function carregarParametrosMetas() {
+            try {
+                const salvo = JSON.parse(localStorage.getItem(METAS_STORAGE_KEY) || 'null');
+                if (!salvo) return;
+                const set = (id, v) => { const el = document.getElementById(id); if (el && v !== undefined && v !== null) el.value = v; };
+                set('mt-meta-lucro', salvo.meta);
+                set('mt-preco', salvo.preco);
+                set('mt-custo', salvo.custo);
+                set('mt-fixos', salvo.fixos);
+                set('mt-dias', salvo.dias);
+            } catch (err) {
+                console.warn('Aviso ao carregar parâmetros de metas:', err);
+            }
+        }
+
+        function salvarParametrosMetas() {
+            try {
+                localStorage.setItem(METAS_STORAGE_KEY, JSON.stringify({
+                    meta: document.getElementById('mt-meta-lucro').value,
+                    preco: document.getElementById('mt-preco').value,
+                    custo: document.getElementById('mt-custo').value,
+                    fixos: document.getElementById('mt-fixos').value,
+                    dias: document.getElementById('mt-dias').value
+                }));
+            } catch (err) { /* sem armazenamento disponível: ignora */ }
+        }
+
+        function calcularSimulacaoMetas() {
+            const meta = parseFloat(document.getElementById('mt-meta-lucro').value) || 0;
+            const preco = parseFloat(document.getElementById('mt-preco').value) || 0;
+            const custo = parseFloat(document.getElementById('mt-custo').value) || 0;
+            const fixos = parseFloat(document.getElementById('mt-fixos').value) || 0;
+            const dias = Math.max(1, parseInt(document.getElementById('mt-dias').value) || 1);
+            salvarParametrosMetas();
+
+            const margem = preco - custo;
+            const elMes = document.getElementById('mt-res-mes');
+            const elDia = document.getElementById('mt-res-dia');
+            const elFat = document.getElementById('mt-res-faturamento');
+            const elMargem = document.getElementById('mt-res-margem');
+            const elInsight = document.getElementById('mt-res-insight');
+
+            if (margem <= 0) {
+                elMes.textContent = 'Inviável';
+                elDia.textContent = '-';
+                elFat.textContent = '-';
+                elMargem.textContent = formatarMoeda(margem) + ' /un.';
+                elInsight.textContent = 'O preço médio de venda precisa ser maior que o custo médio por unidade para a meta ser possível.';
+            } else {
+                const unidadesMes = Math.ceil((meta + fixos) / margem);
+                const unidadesDia = Math.ceil(unidadesMes / dias);
+                elMes.textContent = `${formatarQtd(unidadesMes)} un.`;
+                elDia.textContent = `${formatarQtd(unidadesDia)} un./dia`;
+                elFat.textContent = formatarMoeda(unidadesMes * preco);
+                elMargem.textContent = `${formatarMoeda(margem)} /un.`;
+                elInsight.textContent =
+                    `Para sobrar ${formatarMoeda(meta)} de lucro no mês, já cobrindo ${formatarMoeda(fixos)} de custos fixos, é preciso vender cerca de ${formatarQtd(unidadesDia)} unidades por dia trabalhado (${formatarQtd(unidadesMes)} no mês), a ${formatarMoeda(preco)} em média.`;
+            }
+
+            // Progresso real do mês atual (lucro líquido real x meta)
+            const mesAtual = obterDataHojeISO().slice(0, 7);
+            const real = calcularResultadoPeriodo(mesAtual + '-01', mesAtual + '-31');
+            const perc = meta > 0 ? Math.max(0, Math.min(100, (real.lucroLiquido / meta) * 100)) : 0;
+            document.getElementById('mt-prog-barra').style.width = perc.toFixed(1) + '%';
+            document.getElementById('mt-prog-percent').textContent = perc.toFixed(0) + '%';
+            document.getElementById('mt-prog-texto').textContent =
+                `Lucro líquido real neste mês: ${formatarMoeda(real.lucroLiquido)} de uma meta de ${formatarMoeda(meta)}.`;
+        }
+
+        function preencherMetasComDadosReais() {
+            const precos = [];
+            const custos = [];
+            (appState.produtos || []).forEach(p => (p.sabores || []).forEach(s => {
+                if (Number(s.preco) > 0) precos.push(Number(s.preco));
+                if (Number(s.custoUnitario) > 0) custos.push(Number(s.custoUnitario));
+            }));
+            if (precos.length === 0) {
+                mostrarToast('Cadastre produtos com preço no catálogo para puxar as médias.');
+                return;
+            }
+            const media = (arr) => arr.reduce((a, b) => a + b, 0) / arr.length;
+            document.getElementById('mt-preco').value = media(precos).toFixed(2);
+            if (custos.length > 0) document.getElementById('mt-custo').value = media(custos).toFixed(2);
+
+            const mesAtual = obterDataHojeISO().slice(0, 7);
+            const real = calcularResultadoPeriodo(mesAtual + '-01', mesAtual + '-31');
+            if (real.despFixas > 0) document.getElementById('mt-fixos').value = real.despFixas.toFixed(2);
+
+            calcularSimulacaoMetas();
+            mostrarToast('Médias do catálogo e despesas fixas do mês aplicadas!');
+        }
+
+        function prepararAbaMetas() {
+            calcularSimulacaoMetas();
+        }
+
+        // ---------------------------------------------------------------
+        // 5. MENSAGENS: CARDÁPIO DO DIA + SCRIPTS RÁPIDOS
+        // ---------------------------------------------------------------
+        const SCRIPTS_RAPIDOS_KEY = 'doce_gestao_scripts_rapidos_v1';
+        const SCRIPTS_RAPIDOS_PADRAO = {
+            pix: 'Olá! 🥰 Seu pedido na *Terrinha Gourmet* está confirmado! Para agilizar, segue nossa chave Pix: [SUA CHAVE PIX]. Assim que realizar, me envia o comprovante por aqui! ✨',
+            entrega: 'Oba! 🛵 Seus doces artesanais da *Terrinha Gourmet* acabaram de sair para entrega! Fique atento(a) ao interfone/portão. Bom apetite! 😋',
+            pos: 'Oi! Passando para saber o que achou dos nossos doces hoje! 🥰 Sua opinião ajuda muito nosso trabalho artesanal. Quando bater aquela vontade de um docinho, é só chamar! 🤎'
+        };
+
+        function obterScriptsRapidos() {
+            try {
+                const salvo = JSON.parse(localStorage.getItem(SCRIPTS_RAPIDOS_KEY) || 'null');
+                if (salvo && typeof salvo === 'object') return { ...SCRIPTS_RAPIDOS_PADRAO, ...salvo };
+            } catch (err) { /* usa padrão */ }
+            return { ...SCRIPTS_RAPIDOS_PADRAO };
+        }
+
+        function preencherScriptsRapidos() {
+            const s = obterScriptsRapidos();
+            Object.keys(SCRIPTS_RAPIDOS_PADRAO).forEach(k => {
+                const el = document.getElementById('rapido-' + k);
+                if (el) el.value = s[k];
+            });
+        }
+
+        function salvarScriptsRapidos() {
+            const dados = {};
+            Object.keys(SCRIPTS_RAPIDOS_PADRAO).forEach(k => {
+                const el = document.getElementById('rapido-' + k);
+                dados[k] = el ? el.value : SCRIPTS_RAPIDOS_PADRAO[k];
+            });
+            try { localStorage.setItem(SCRIPTS_RAPIDOS_KEY, JSON.stringify(dados)); } catch (err) { /* ignora */ }
+        }
+
+        function restaurarScriptsRapidos() {
+            confirmarAcao('Restaurar Scripts Rápidos', 'Os textos dos scripts rápidos voltarão ao modelo padrão. Deseja continuar?', () => {
+                try { localStorage.removeItem(SCRIPTS_RAPIDOS_KEY); } catch (err) { /* ignora */ }
+                preencherScriptsRapidos();
+                mostrarToast('Scripts rápidos restaurados.');
+            });
+        }
+
+        function gerarTextoCardapio() {
+            const incluirSemEstoque = document.getElementById('cardapio-incluir-sem-estoque').checked;
+            const grupos = [];
+            (appState.produtos || []).forEach(p => {
+                const sabores = (p.sabores || []).filter(s => incluirSemEstoque || Number(s.estoqueQtd || 0) > 0);
+                if (sabores.length > 0) grupos.push({ nome: p.nome, sabores });
+            });
+
+            let texto = '🍫 *CARDÁPIO DO DIA — TERRINHA GOURMET* 🤎\n_Doces artesanais feitos com carinho!_\n\n';
+            if (grupos.length === 0) {
+                texto += '🧁 Estamos preparando novas fornadas fresquinhas! Reserve já o seu.\n';
+            } else {
+                texto += '✨ *PRONTA-ENTREGA:*\n';
+                grupos.forEach(g => {
+                    texto += `\n*${g.nome}*\n`;
+                    g.sabores.forEach(s => {
+                        const q = Number(s.estoqueQtd || 0);
+                        texto += `• ${s.nome} — ${formatarMoeda(s.preco)}${q > 0 ? ` _(${formatarQtd(q)} disp.)_` : ''}\n`;
+                    });
+                });
+            }
+            texto += '\n🛵 Fazemos entregas! Consulte a taxa para o seu local.\n💳 Aceitamos Pix, dinheiro e cartão.\n\n*Qual sabor vai querer hoje?* 😋👇';
+            document.getElementById('cardapio-texto').value = texto;
+        }
+
+        function copiarTextoExtra(idElemento) {
+            const el = document.getElementById(idElemento);
+            if (!el) return;
+            const texto = el.value;
+            const fallback = () => {
+                el.select();
+                el.setSelectionRange(0, 99999);
+                try { document.execCommand('copy'); mostrarToast('Texto copiado!'); }
+                catch (err) { mostrarToast('Não foi possível copiar automaticamente.'); }
+            };
+            if (navigator.clipboard && window.isSecureContext) {
+                navigator.clipboard.writeText(texto).then(() => mostrarToast('Texto copiado!')).catch(fallback);
+            } else {
+                fallback();
+            }
+        }
+
+        function enviarWhatsAppExtra(idElemento) {
+            const el = document.getElementById(idElemento);
+            if (!el || !el.value.trim()) {
+                mostrarToast('Não há texto para enviar. Gere ou escreva a mensagem primeiro.');
+                return;
+            }
+            window.open('https://wa.me/?text=' + encodeURIComponent(el.value), '_blank');
+        }
+
+        // ---------------------------------------------------------------
+        // 6. INTEGRAÇÕES (wrappers que preservam as funções originais)
+        // ---------------------------------------------------------------
+        const _mudarAbaOriginal = window.mudarAba;
+        window.mudarAba = function (aba) {
+            _mudarAbaOriginal.apply(this, arguments);
+            const abaAtiva = document.getElementById('tab-' + aba);
+            if (abaAtiva && abaAtiva.scrollIntoView) abaAtiva.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+            if (aba === 'painel') renderizarPainelExecutivo();
+            if (aba === 'metas') prepararAbaMetas();
+            if (aba === 'mensagens') {
+                preencherScriptsRapidos();
+                if (!document.getElementById('cardapio-texto').value) gerarTextoCardapio();
+            }
+        };
+
+        const _renderizarMenuIniciarOriginal = window.renderizarMenuIniciar;
+        window.renderizarMenuIniciar = function () {
+            _renderizarMenuIniciarOriginal.apply(this, arguments);
+            const grade = document.getElementById('grid-menu-gestao');
+            if (!grade) return;
+            const card = (aba, icone, titulo, desc, badge, badgeClass) => `
+                <div onclick="mudarAba('${aba}')" class="bg-white rounded-2xl border border-creme-200 hover:border-caramelo-500 p-4 shadow-sm transition cursor-pointer flex flex-col justify-between gap-3">
+                    <div>
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-xl">${icone}</span>
+                            <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-full ${badgeClass}">${badge}</span>
+                        </div>
+                        <h4 class="font-bold text-chocolate-900 text-sm mt-3">${titulo}</h4>
+                        <p class="text-xs text-chocolate-700 mt-1">${desc}</p>
+                    </div>
+                    <span class="text-xs font-semibold text-caramelo-600">Acessar &rarr;</span>
+                </div>`;
+            grade.insertAdjacentHTML('beforeend',
+                card('painel', '📈', 'Painel Executivo', 'Faturamento, lucro líquido real, gráfico, campeões de venda e calendário de operações.', 'Visão geral', 'bg-emerald-100 text-emerald-800') +
+                card('metas', '🎯', 'Metas & Simulador', 'Quantas unidades vender por dia para bater a meta de lucro mensal.', 'Meta de lucro', 'bg-creme-100 text-chocolate-800'));
+        };
+
+        window.addEventListener('DOMContentLoaded', () => {
+            carregarParametrosMetas();
+            iniciarSetasNavegacaoExtra();
+            atualizarSaldoCabecalhoExtra();
+            // Reaplica o menu inicial para incluir os cartões novos
+            if (!document.getElementById('sec-inicio').classList.contains('hidden')) renderizarMenuIniciar();
         });
     </script>
 <script type="module">
