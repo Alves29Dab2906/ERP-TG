@@ -86,6 +86,10 @@
                 <button type="button" onclick="limparTodosOsDados()" title="Zerar todos os dados e deixar o sistema limpo" class="text-xs bg-chocolate-800 hover:bg-red-900/80 text-creme-200 border border-chocolate-700 px-2.5 py-2 rounded-lg transition cursor-pointer">
                     Limpar Tudo
                 </button>
+                <button id="btn-google" type="button" title="Login" class="text-xs bg-caramelo-500 hover:bg-caramelo-600 text-white font-semibold px-3 py-2 rounded-lg transition flex items-center gap-1.5 shadow-sm cursor-pointer">
+                <span>🔑</span> <!-- Emoji que preferir para o login -->
+                <span>Login</span>
+                </button>
             </div>
         </div>
 
@@ -7231,5 +7235,42 @@
             mudarAba('inicio');
         });
     </script>
+<script type="module">
+  // Importando o Firebase diretamente da internet (via CDN)
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.0/firebase-app.js";
+  import { getAuth, signInWithPopup, GoogleAuthProvider } from "https://www.gstatic.com/firebasejs/11.0.0/firebase-auth.js";
+
+  // Configuração do seu ERP Terrinha Gourmet
+  const firebaseConfig = {
+    apiKey: "AIzaSyA0thRU3eKiX6Hgdw-nWc15m7avCPz9atA", // Insira aqui a sua chave de API do Firebase
+    authDomain: "erp-terrinha-gourmet.firebaseapp.com",
+    projectId: "erp-terrinha-gourmet"
+  };
+
+  // Inicializa o Firebase
+  const app = initializeApp(firebaseConfig);
+  const auth = getAuth(app);
+  const provider = new GoogleAuthProvider();
+
+  // Mapeia o botão e o texto do HTML
+  const botao = document.getElementById("btn-google");
+  const status = document.getElementById("status-usuario");
+
+  // Ação ao clicar no botão
+  botao.addEventListener("click", async () => {
+    try {
+      const result = await signInWithPopup(auth, provider);
+      const user = result.user;
+      
+      // Altera o texto na tela com o nome do usuário logado
+      status.innerText = `Bem-vindo, ${user.displayName}!`;
+      console.log("Sucesso:", user);
+    } catch (error) {
+      console.error("Erro no login:", error);
+      alert("Não foi possível fazer o login.");
+    }
+  });
+</script>
+
 </body>
 </html>
